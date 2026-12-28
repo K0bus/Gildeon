@@ -46,6 +46,16 @@ docker compose up -d --build
 
 L'image est aussi publiée sur `ghcr.io/k0bus/gildeon` (voir `.github/workflows/docker.yml`). Les données (scan, caches d'icônes, joueurs) vivent dans `/app/data`.
 
+### Déploiement sur un NAS (Arcane + Traefik)
+
+`deploy/docker-compose.nas.yml` est prêt pour une synchronisation Arcane (GitOps) directement sur ce dépôt :
+
+1. Dans Arcane, créer le projet en pointant sur ce dépôt, branche `main`, fichier `deploy/docker-compose.nas.yml`.
+2. Créer le `.env` du projet à partir de `deploy/.env.example` (identifiants Blizzard, slug de la guilde, `SCAN_KEY`).
+3. Créer l'entrée DNS `gildeon.<domaine>`.
+
+Aucune authentification n'est intégrée et le compose n'ajoute pas de proxy d'authentification : les données du roster sont en lecture publique, mais scanner ou assigner un joueur exige `SCAN_KEY`. Mets-en une longue et aléatoire.
+
 ## Développement
 
 ```bash
