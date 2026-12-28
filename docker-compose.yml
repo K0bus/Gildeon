@@ -1,0 +1,14 @@
+# Lancement simple : `docker compose up -d --build` puis http://localhost:3000
+services:
+  gildeon:
+    build: .
+    container_name: gildeon
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "3000:3000"
+    volumes:
+      - gildeon-data:/app/data
+
+volumes:
+  gildeon-data:
