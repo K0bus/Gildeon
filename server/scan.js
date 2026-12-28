@@ -3,6 +3,8 @@ import path from 'node:path'
 import { api } from './blizzard.js'
 import { config } from './config.js'
 import { mockScan } from './mock.js'
+import { buildProgress } from './progress.js'
+import { diffScans, record } from './history.js'
 import { iconOf, warmIcons, warmState, itemIcon, itemLevel, itemLines, QUALITY } from './recipes.js'
 
 const file = path.join(config.dataDir, 'scan.json')
@@ -73,6 +75,12 @@ export function warmAll() {
   warmIcons(ps.flatMap((p) => p.categories.flatMap((c) => c.recipes.map((r) => r.id))), ps.map((p) => p.id))
 }
 
+// « Durabilité 87 / 100 » -> 87 (%)
+const duraPct = (txt) => { const m = String(txt || '').match(/(\d+)\s*\/\s*(\d+)/); return m && +m[2] ? Math.round((+m[1] / +m[2]) * 100) : null }
+
+const listeners = []
+export const onScanEvents = (fn) => listeners.push(fn)
+
 const avgIlvl = (eq) => {
   // les données statiques de Forever sont incomplètes : on ne calcule la moyenne que si presque tout est connu
   const all = eq.filter((e) => !['SHIRT', 'TABARD'].includes(e.slot))
@@ -128,11 +136,16 @@ export async function scan() {
         const slug = c.slug || `${c.name}-${c.surname}`.toLowerCase().replace(/\s+/g, '-')
         let professions = [], cls = c.playable_class?.name, prof = null
         const safe = (pr) => pr.catch((err) => { console.warn('KO', slug, err.message); return null })
-        const [pr, pf, eq, md] = await Promise.all([
+        const base = `/profile/wow/character/${encodeURIComponent(slug)}`
+        const [pr, pf, eq, md, ach, sts, rep, spc] = await Promise.all([
           safe(api(`/profile/wow/character/${encodeURIComponent(slug)}`)),
           safe(api(`/profile/wow/character/${encodeURIComponent(slug)}/professions`)),
           safe(api(`/profile/wow/character/${encodeURIComponent(slug)}/equipment`)),
           safe(api(`/profile/wow/character/${encodeURIComponent(slug)}/character-media`)),
+          safe(api(`${base}/achievements`)),
+          safe(api(`${base}/achievements/statistics`)),
+          safe(api(`${base}/reputations`)),
+          safe(api(`${base}/specializations`)),
         ])
         prof = pr; cls = pr?.character_class?.name || cls
         professions = parseProfessions(pf)
@@ -144,6 +157,8 @@ export async function scan() {
             slot: it.slot?.type, slotName: it.slot?.name, invType: it.inventory_type?.type, id, name: it.name,
             quality: it.quality?.type, color: QUALITY[it.quality?.type] || '#fff',
             level, icon, lines: itemLines(it, level),
+            enchanted: !!it.enchantments?.length,
+            dura: duraPct(it.durability?.display_string),
           }
         }))
         members[idx] = {
@@ -160,6 +175,7 @@ export async function scan() {
           ilvl: avgIlvl(equipment),
           equipment,
           professions,
+          progress: buildProgress({ profile: pr, ach, stats: sts, reps: rep, spec: spc }),
         }
         status.done++
       })
@@ -168,9 +184,14 @@ export async function scan() {
       next = { guild: { name: g.name, slug: config.guildSlug, faction: g.faction?.name, count: rows.length }, members }
     }
     warmAll()
+    const events = config.mock ? [] : diffScans(state.members, next.members)
     state = { ...next, scannedAt: new Date().toISOString() }
     fs.mkdirSync(config.dataDir, { recursive: true })
     fs.writeFileSync(file, JSON.stringify(state))
+    if (events.length) {
+      record(events)
+      for (const fn of listeners) try { fn(events) } catch (e) { console.warn('notif:', e.message) }
+    }
     return true
   } catch (e) {
     status.error = e.message

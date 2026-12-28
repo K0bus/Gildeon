@@ -155,3 +155,17 @@ tbody tr{transition:background .2s}tbody tr:hover{background:var(--gold-soft)}
 .slot.wide{grid-column:span 2;min-height:64px;background:linear-gradient(120deg,var(--gold-soft),rgba(255,226,166,.05))}
 .slot.wide .ico{width:44px;height:44px;border-radius:10px}
 .slot.wide .gn{font-size:15px}
+
+/* --- progression --- */
+.pill.idle{border-color:rgba(217,112,95,.5);color:#e8a595}
+.kv{display:flex;flex-wrap:wrap}.kv .tag b{color:var(--gold)}
+.reps{display:grid;gap:6px}.rep{display:grid;grid-template-columns:1fr auto;gap:2px 8px}.rep .bar{grid-column:1/-1}
+.rep.wide{grid-template-columns:200px 90px 1fr 110px;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.rep.wide .bar{grid-column:auto}
+.board h3{margin-bottom:8px}.board ol{list-style:none;margin:0;padding:0}
+.board li{display:grid;grid-template-columns:30px 1fr auto;gap:6px;padding:5px 6px;border-radius:8px;cursor:pointer;transition:background .2s}
+.board li:hover{background:var(--gold-soft)}.board .medal{text-align:center}.board b{color:var(--gold)}
+.ev{display:grid;grid-template-columns:30px 1fr auto;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center;transition:background .2s}
+.ev:hover{background:var(--gold-soft)}.ev .ei{text-align:center;font-size:18px}
+.rolebars{display:grid;gap:6px}.rb{display:grid;grid-template-columns:130px 1fr 36px;gap:10px;align-items:center}
+.clk{cursor:pointer}td.no{color:#e8a595}
+@media(max-width:640px){.rep.wide{grid-template-columns:1fr auto}.rep.wide .bar{grid-column:1/-1}}

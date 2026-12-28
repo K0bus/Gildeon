@@ -21,6 +21,8 @@ const playersList = ref([])
 const sheetSlug = ref(null)
 const rf = ref(''), classF = ref(''), rankF = ref(''), profF2 = ref(''), rsort = ref('level')
 const showRecipes = ref({})
+const dung = ref({ dungeons: [], members: [] }), dungSel = ref(null)
+const rolesD = ref(null), repsD = ref([]), repSel = ref(null), boards = ref([]), activity = ref([]), gearD = ref([]), inact = ref([]), inactDays = ref(14), evType = ref('')
 
 const CLASS_COLORS = [[/guerri/i, '#C79C6E'], [/paladin/i, '#F58CBA'], [/chasse/i, '#ABD473'], [/voleu/i, '#FFF569'], [/pr[êe]tre/i, '#FFFFFF'], [/cham/i, '#2f8cff'], [/mage/i, '#69CCF0'], [/d[ée]moniste/i, '#9482C9'], [/druide/i, '#FF7D0A']]
 const classColor = (c) => CLASS_COLORS.find(([re]) => re.test(c || ''))?.[1] || '#d8c9a8'
@@ -38,12 +40,40 @@ function bottomSlots(m) {
 }
 
 const get = (u) => fetch(u).then((r) => r.json())
+async function loadExtra() {
+  const [d, r, rp, b, a, g] = await Promise.all(['/api/dungeons', '/api/roles', '/api/reputations', '/api/leaderboards', '/api/activity?n=200', '/api/gear'].map((u) => get(u).catch(() => null)))
+  if (d) dung.value = d
+  if (r) rolesD.value = r
+  if (rp) repsD.value = rp
+  if (b) boards.value = b
+  if (a) activity.value = a
+  if (g) gearD.value = g
+  loadInact()
+}
+async function loadInact() { inact.value = await get('/api/inactive?days=' + inactDays.value).catch(() => []) }
+const ago = (t) => {
+  const d = Math.floor((Date.now() - t) / 864e5)
+  if (d < 1) { const h = Math.floor((Date.now() - t) / 36e5); return h < 1 ? "à l'instant" : `il y a ${h} h` }
+  return d === 1 ? 'hier' : `il y a ${d} j`
+}
+const ROLE = { tank: ['🛡️', 'Tank'], heal: ['💚', 'Soigneur'], dps: ['⚔️', 'DPS'] }
+const EV = { level: ['⬆️', 'Niveau'], item: ['🎁', 'Butin'], boss: ['🐉', 'Donjon'], ach: ['🏆', 'Succès'], rep: ['🤝', 'Réputation'], skill: ['⚒️', 'Métier'], join: ['👋', 'Arrivée'], leave: ['🚪', 'Départ'] }
+const TIER_COL = { 3: '#b8a77e', 4: '#7fd48a', 5: '#5ed0a0', 6: '#6fb2ff', 7: '#f2c14e' }
+const SLOT_FR = { HEAD: 'tête', NECK: 'cou', SHOULDER: 'épaules', BACK: 'dos', CHEST: 'torse', WRIST: 'poignets', HANDS: 'mains', WAIST: 'taille', LEGS: 'jambes', FEET: 'pieds', FINGER_1: 'anneau', FINGER_2: 'anneau', TRINKET_1: 'bijou', TRINKET_2: 'bijou', MAIN_HAND: 'arme' }
+const slotsFr = (l) => l.map((x) => SLOT_FR[x] || x).join(', ')
+const KEYSTATS = [['nombre total de morts', '💀 Morts'], ['nombre total de victimes', '⚔️ Victimes'], ['quetes achevees', '📜 Quêtes'], ["nombre d'entrees dans des donjons a 5", '🚪 Donjons'], ['poissons peches', '🎣 Poissons']]
+const dungDetail = computed(() => dung.value.dungeons.find((d) => d.name === dungSel.value) || null)
+const repDetail = computed(() => repsD.value.find((r) => r.name === repSel.value) || null)
+const events = computed(() => activity.value.filter((e) => !evType.value || e.type === evType.value))
+const maxRole = computed(() => Math.max(1, ...Object.values(rolesD.value?.counts || { a: 1 })))
+const repPct = (r) => (r.tier >= 7 ? 100 : pct(r.value, r.max))
 async function load() {
   info.value = await get('/api/guild')
   members.value = await get('/api/members')
   stats.value = await get('/api/stats')
   professions.value = await get('/api/professions')
   playersList.value = await get('/api/players')
+  loadExtra()
   if (detail.value) openProfession(detail.value.id, true)
 }
 // --- infobulle recette ---
@@ -135,7 +165,7 @@ const roster = computed(() => {
     (rankF.value === '' || m.rank === Number(rankF.value)) &&
     (!profF2.value || m.professions.some((p) => p.name === profF2.value)))
   const k = rsort.value
-  const val = (m) => (k === 'name' ? m.name : k === 'rank' ? m.rank : k === 'ilvl' ? m.ilvl ?? -1 : m.level ?? 0)
+  const val = (m) => (k === 'name' ? m.name : k === 'rank' ? m.rank : k === 'ilvl' ? m.ilvl ?? -1 : k === 'login' ? m.progress?.lastLogin ?? 0 : m.level ?? 0)
   return [...r].sort((a, b) => (k === 'name' || k === 'rank' ? (val(a) > val(b) ? 1 : -1) : val(b) - val(a)) || a.name.localeCompare(b.name))
 })
 const grouped = computed(() => playersList.value.filter((g) => g.name))
@@ -185,6 +215,10 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
       <button :class="{ on: tab === 'roster' }" @click="tab = 'roster'">Roster</button>
       <button :class="{ on: tab === 'players' }" @click="tab = 'players'">Joueurs</button>
       <button :class="{ on: tab === 'professions' }" @click="tab = 'professions'">Métiers</button>
+      <button :class="{ on: tab === 'dungeons' }" @click="tab = 'dungeons'">Donjons</button>
+      <button :class="{ on: tab === 'reps' }" @click="tab = 'reps'">Réputations</button>
+      <button :class="{ on: tab === 'boards' }" @click="tab = 'boards'">Classements</button>
+      <button :class="{ on: tab === 'activity' }" @click="tab = 'activity'">Activité</button>
       <button :class="{ on: tab === 'search' }" @click="tab = 'search'">Recherche</button>
       <button :class="{ on: tab === 'stats' }" @click="tab = 'stats'">Stats</button>
     </nav>
@@ -276,6 +310,24 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
               <div v-if="showRecipes[p.id + sheet.slug]" class="who"><span v-for="r in p.recipes" :key="r.id" class="tag">{{ r.name }}</span></div>
             </div>
             <div v-if="!sheet.professions.length" class="mut">Aucun métier.</div>
+
+            <template v-if="sheet.progress">
+              <div class="sec">Progression</div>
+              <div class="mut small" style="margin-bottom:6px">
+                <span v-if="sheet.progress.spec?.name">{{ ROLE[sheet.progress.spec.role][0] }} {{ sheet.progress.spec.name }} ({{ ROLE[sheet.progress.spec.role][1] }}) · </span>
+                <span v-if="sheet.progress.lastLogin">vu {{ ago(sheet.progress.lastLogin) }}</span>
+                <span v-if="sheet.progress.ach"> · 🏆 {{ sheet.progress.ach.n }} succès</span>
+              </div>
+              <div class="kv"><template v-for="[k, l] in KEYSTATS" :key="k"><span v-if="sheet.progress.stats[k] != null" class="tag">{{ l }} <b>{{ sheet.progress.stats[k] }}</b></span></template></div>
+              <div v-if="sheet.progress.bosses?.length" class="mut small" style="margin:6px 0"><a href="#" @click.prevent="sheetSlug = null; tab = 'dungeons'">{{ sheet.progress.bosses.filter((b) => b.k > 0).length }} boss de donjon vaincus</a></div>
+              <div v-if="sheet.progress.reps?.length" class="reps">
+                <div v-for="r in [...sheet.progress.reps].sort((a, b) => b.t - a.t || b.v - a.v).slice(0, 6)" :key="r.n" class="rep">
+                  <span class="small">{{ r.n }}</span><span class="small" :style="{ color: TIER_COL[r.t] || '#d8c9a8' }">{{ r.tn }}</span>
+                  <div class="bar"><i :style="{ width: repPct({ tier: r.t, value: r.v, max: r.m }) + '%', background: TIER_COL[r.t] }"></i></div>
+                </div>
+              </div>
+              <div v-if="sheet.progress.ach?.recent?.length" class="mut small" style="margin-top:6px">Derniers succès : {{ sheet.progress.ach.recent.slice(0, 3).map((a) => a.n).join(', ') }}</div>
+            </template>
           </div>
 
           <div class="sr">
@@ -328,7 +380,7 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
           <select v-model="classF"><option value="">Toutes classes</option><option v-for="c in classes" :key="c">{{ c }}</option></select>
           <select v-model="rankF"><option value="">Tous rangs</option><option v-for="r in ranks" :key="r" :value="r">{{ rankName(r) }}</option></select>
           <select v-model="profF2"><option value="">Tous métiers</option><option v-for="p in allProfs" :key="p">{{ p }}</option></select>
-          <select v-model="rsort"><option value="level">Tri : niveau</option><option v-if="members.some((m) => m.ilvl)" value="ilvl">Tri : objets</option><option value="name">Tri : nom</option><option value="rank">Tri : rang</option></select>
+          <select v-model="rsort"><option value="level">Tri : niveau</option><option v-if="members.some((m) => m.ilvl)" value="ilvl">Tri : objets</option><option value="login">Tri : connexion</option><option value="name">Tri : nom</option><option value="rank">Tri : rang</option></select>
           <span class="mut">{{ roster.length }} / {{ members.length }}</span>
         </div>
       </div>
@@ -338,7 +390,7 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
           <div class="ci">
             <div class="cn">{{ m.name }}</div>
             <div class="mut small">Niv. {{ m.level }} <span :style="{ color: classColor(m.class) }">{{ m.class }}</span><span v-if="m.race"> · {{ m.race }}</span></div>
-            <div class="small"><span class="pill">{{ rankName(m.rank) }}</span><span v-if="m.ilvl" class="pill ilvl">ilvl {{ m.ilvl }}</span></div>
+            <div class="small"><span class="pill">{{ rankName(m.rank) }}</span><span v-if="m.ilvl" class="pill ilvl">ilvl {{ m.ilvl }}</span><span v-if="m.progress?.spec?.role" class="pill" :title="m.progress.spec.name">{{ ROLE[m.progress.spec.role][0] }} {{ m.progress.spec.name }}</span><span v-if="m.progress?.lastLogin && Date.now() - m.progress.lastLogin > 14 * 864e5" class="pill idle" :title="'Dernière connexion ' + ago(m.progress.lastLogin)">💤 {{ Math.floor((Date.now() - m.progress.lastLogin) / 864e5) }} j</span></div>
             <div class="pico"><img v-for="p in m.professions.filter((x) => x.kind === 'primary')" :key="p.id" :src="profIcon[p.id]" :title="p.name + ' ' + p.skill" class="ico sm" /></div>
             <div v-if="playerName(m.slug)" class="small mut">👤 {{ playerName(m.slug) }}</div>
           </div>
@@ -365,6 +417,89 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
       </div>
       <div class="sec">Personnages seuls ({{ solos.length }})</div>
       <div class="card"><span v-for="m in solos" :key="m.slug" class="tag clk" :style="{ color: classColor(m.class) }" @click="openSheet(m.slug)">{{ m.name }}</span></div>
+    </div>
+
+    <!-- DONJONS -->
+    <div v-if="tab === 'dungeons' && !dungDetail" class="page">
+      <p class="mut">{{ dung.note }} Les chiffres viennent des statistiques de chaque personnage.</p>
+      <div class="grid">
+        <div v-for="(d, i) in dung.dungeons" :key="d.name" :style="{ '--i': Math.min(i, 14) }" class="card pcard" @click="dungSel = d.name">
+          <h3>{{ d.name }}</h3>
+          <div class="mut">{{ d.members }} membre{{ d.members > 1 ? 's' : '' }} · {{ d.bosses.length }} boss</div>
+          <div class="bar"><i :style="{ width: d.pct + '%' }"></i></div>
+          <div class="mut small">{{ d.pct }} % des boss vaincus par la guilde</div>
+        </div>
+      </div>
+      <div v-if="!dung.dungeons.length" class="card mut">Pas encore de données : lance un scan.</div>
+      <div v-if="dung.members.length" class="sec">Qui a le plus de donjons ?</div>
+      <div v-if="dung.members.length" class="card"><table>
+        <thead><tr><th>Personnage</th><th>Niv.</th><th>Donjons (entrées)</th><th>Raids 10</th><th>Boss vaincus</th></tr></thead>
+        <tbody><tr v-for="m in [...dung.members].sort((a, b) => b.bosses - a.bosses || (b.e5 || 0) - (a.e5 || 0)).slice(0, 25)" :key="m.slug"><td><a href="#" :style="{ color: classColor(m.class) }" @click.prevent="openSheet(m.slug)">{{ m.name }}</a></td><td>{{ m.level }}</td><td>{{ m.e5 ?? '—' }}</td><td>{{ m.e10 ?? '—' }}</td><td>{{ m.bosses }}</td></tr></tbody>
+      </table></div>
+    </div>
+    <div v-if="tab === 'dungeons' && dungDetail" class="detail">
+      <button class="back" @click="dungSel = null">← Tous les donjons</button>
+      <div class="card"><h2>{{ dungDetail.name }}</h2><div class="mut">{{ dungDetail.members }} membre(s) y ont vaincu au moins un boss · {{ dungDetail.pct }} % global</div></div>
+      <div v-for="(b, bi) in dungDetail.bosses" :key="b.name" class="card cat" :style="{ animationDelay: Math.min(bi, 8) * 50 + 'ms', marginTop: '12px' }">
+        <h3><span>🐉 {{ b.name }}</span><span class="pill">{{ b.have.length }}/{{ dung.members.length }}</span></h3>
+        <div class="who">
+          <div><b>L'ont vaincu</b><span v-for="i in b.have" :key="i" class="tag ok clk" @click="openSheet(dung.members[i].slug)">{{ dung.members[i].name }}</span><span v-if="!b.have.length" class="mut">personne</span></div>
+          <div><b>Jamais vaincu</b><template v-for="(m, i) in dung.members" :key="m.slug"><span v-if="!b.have.includes(i)" class="tag no clk" @click="openSheet(m.slug)">{{ m.name }}</span></template><span v-if="b.have.length === dung.members.length" class="mut">tout le monde l'a vaincu</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RÉPUTATIONS -->
+    <div v-if="tab === 'reps' && !repDetail" class="page">
+      <div class="grid">
+        <div v-for="(r, i) in repsD" :key="r.name" :style="{ '--i': Math.min(i, 14) }" class="card pcard" @click="repSel = r.name">
+          <h3>{{ r.name }}</h3>
+          <div class="mut">{{ r.members.length }} membre{{ r.members.length > 1 ? 's' : '' }} · {{ r.exalted }} exalté{{ r.exalted > 1 ? 's' : '' }}</div>
+          <div class="bar"><i :style="{ width: pct(r.exalted, r.members.length) + '%', background: TIER_COL[7] }"></i></div>
+        </div>
+      </div>
+      <div v-if="!repsD.length" class="card mut">Pas encore de données : lance un scan.</div>
+    </div>
+    <div v-if="tab === 'reps' && repDetail" class="detail">
+      <button class="back" @click="repSel = null">← Toutes les factions</button>
+      <div class="card">
+        <h2>{{ repDetail.name }}</h2>
+        <div v-for="m in repDetail.members" :key="m.slug" class="rep wide">
+          <a href="#" :style="{ color: classColor(m.class) }" @click.prevent="openSheet(m.slug)">{{ m.name }}</a>
+          <span class="small" :style="{ color: TIER_COL[m.tier] }">{{ m.tierName }}</span>
+          <div class="bar"><i :style="{ width: repPct(m) + '%', background: TIER_COL[m.tier] }"></i></div>
+          <span class="mut small">{{ m.tier >= 7 ? '' : m.value + ' / ' + m.max }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLASSEMENTS -->
+    <div v-if="tab === 'boards'" class="page">
+      <div class="grid">
+        <div v-for="(b, i) in boards" :key="b.id" :style="{ '--i': Math.min(i, 14) }" class="card board">
+          <h3>{{ b.emoji }} {{ b.label }}</h3>
+          <ol>
+            <li v-for="(x, k) in b.top" :key="x.slug" @click="openSheet(x.slug)"><span class="medal">{{ ['🥇', '🥈', '🥉'][k] || k + 1 }}</span><span class="nm" :style="{ color: classColor(x.class) }">{{ x.name }}</span><b>{{ x.value }}</b></li>
+          </ol>
+        </div>
+      </div>
+      <div v-if="!boards.length" class="card mut">Pas encore de données : lance un scan.</div>
+    </div>
+
+    <!-- ACTIVITÉ -->
+    <div v-if="tab === 'activity'" class="page">
+      <div class="row">
+        <button :class="{ on: !evType }" @click="evType = ''">Tout</button>
+        <button v-for="(v, k) in EV" :key="k" :class="{ on: evType === k }" @click="evType = k">{{ v[0] }} {{ v[1] }}</button>
+      </div>
+      <div class="card">
+        <div v-for="(e, i) in events" :key="e.t + e.slug + i" class="ev" @click="openSheet(e.slug)">
+          <span class="ei">{{ EV[e.type]?.[0] }}</span>
+          <span><b :style="{ color: classColor(e.cls) }">{{ e.who }}</b> <span :style="{ color: e.color }">{{ e.text }}</span></span>
+          <span class="mut small">{{ ago(e.t) }}</span>
+        </div>
+        <div v-if="!events.length" class="mut">Aucun évènement pour l'instant. Le fil se remplit à chaque scan, en comparant avec le précédent : niveaux, butin rare, boss vaincus, succès, réputations, arrivées et départs.</div>
+      </div>
     </div>
 
     <!-- RECHERCHE -->
@@ -395,5 +530,37 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
         </tbody>
       </table>
     </div>
+
+    <template v-if="tab === 'stats'">
+      <div v-if="rolesD" class="card page" style="margin-top:14px">
+        <h3 style="margin-bottom:8px">Composition de la guilde</h3>
+        <div class="rolebars">
+          <div v-for="(v, k) in { tank: rolesD.counts.tank, heal: rolesD.counts.heal, dps: rolesD.counts.dps, unknown: rolesD.counts.unknown }" :key="k" class="rb">
+            <span>{{ ROLE[k] ? ROLE[k][0] + ' ' + ROLE[k][1] : '❔ Inconnu' }}</span>
+            <div class="bar"><i :style="{ width: (v / maxRole * 100) + '%' }"></i></div><b>{{ v }}</b>
+          </div>
+        </div>
+        <table style="margin-top:10px">
+          <thead><tr><th>Classe</th><th>🛡️ Tank</th><th>💚 Soin</th><th>⚔️ DPS</th></tr></thead>
+          <tbody><tr v-for="(c, n) in rolesD.byClass" :key="n"><td :style="{ color: classColor(n) }">{{ n }}</td><td>{{ c.tank }}</td><td>{{ c.heal }}</td><td>{{ c.dps }}</td></tr></tbody>
+        </table>
+        <p class="mut small">Rôle déduit de la spécialisation la plus investie (Protection = tank ; Sacré, Discipline, Restauration = soin). Un druide Farouche compte en DPS.</p>
+      </div>
+
+      <div v-if="gearD.length" class="card page" style="margin-top:14px">
+        <h3 style="margin-bottom:8px">Qualité de l'équipement</h3>
+        <table>
+          <thead><tr><th>Personnage</th><th>Niv.</th><th>Épiques</th><th>Rares</th><th>Emplacements vides</th><th>Sans enchantement</th><th>Usure</th></tr></thead>
+          <tbody><tr v-for="g in gearD" :key="g.slug"><td><a href="#" :style="{ color: classColor(g.class) }" @click.prevent="openSheet(g.slug)">{{ g.name }}</a></td><td>{{ g.level }}</td><td>{{ g.epic }}</td><td>{{ g.rare }}</td><td :class="{ no: g.empty.length }">{{ slotsFr(g.empty) || '—' }}</td><td class="mut">{{ slotsFr(g.unenchanted) || '—' }}</td><td :class="{ no: g.lowDura }">{{ g.lowDura ? g.lowDura + ' pièce(s) < 25 %' : g.minDura != null ? 'ok' : '—' }}</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card page" style="margin-top:14px">
+        <div class="row" style="margin-top:0"><h3>Inactifs</h3><select v-model="inactDays" @change="loadInact"><option :value="7">7 jours</option><option :value="14">14 jours</option><option :value="30">30 jours</option><option :value="60">60 jours</option></select><span class="mut">{{ inact.length }} membre(s) sans connexion depuis {{ inactDays }} jours</span></div>
+        <table v-if="inact.length">
+          <tbody><tr v-for="m in inact" :key="m.slug"><td><a href="#" :style="{ color: classColor(m.class) }" @click.prevent="openSheet(m.slug)">{{ m.name }}</a></td><td>Niv. {{ m.level }}</td><td class="mut">{{ rankName(m.rank) }}</td><td>{{ m.days }} jours</td></tr></tbody>
+        </table>
+      </div>
+    </template>
   </div>
 </template>

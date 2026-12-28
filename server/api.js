@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { config } from './config.js'
 import { recipeDetail } from './recipes.js'
+import { dungeons, roles, reputations, leaderboards, gearReport, inactives } from './insights.js'
+import { getEvents } from './history.js'
 import { getState, getStatus, scan, byProfession, byRecipe, stats, professionList, professionDetail, players, setPlayer } from './scan.js'
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' }
@@ -27,6 +29,13 @@ export async function handler(req, res) {
     if (pm) { const d = professionDetail(pm[1]); return d ? json(res, d) : json(res, { error: 'not found' }, 404) }
     const rm = p.match(/^\/api\/recipe\/(\d+)$/)
     if (rm) { const d = await recipeDetail(rm[1]).catch(() => null); return d ? json(res, d) : json(res, { error: 'not found' }, 404) }
+    if (p === '/api/dungeons') return json(res, dungeons())
+    if (p === '/api/roles') return json(res, roles())
+    if (p === '/api/reputations') return json(res, reputations())
+    if (p === '/api/leaderboards') return json(res, leaderboards(Number(url.searchParams.get('n')) || 10))
+    if (p === '/api/gear') return json(res, gearReport())
+    if (p === '/api/inactive') return json(res, inactives(Number(url.searchParams.get('days')) || 14))
+    if (p === '/api/activity') return json(res, getEvents(Math.min(Number(url.searchParams.get('n')) || 100, 500)))
     if (p === '/api/stats') return json(res, stats())
     if (p === '/api/status') return json(res, getStatus())
     if (p === '/api/scan' && req.method === 'POST') {

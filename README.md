@@ -10,8 +10,14 @@ Les données viennent de l'API Blizzard. L'API de Forever n'est pas documentée 
 - **Fiche personnage** : portrait, métiers et recettes, équipement avec infobulles (stats, effets, composants).
 - **Métiers** : toutes les recettes d'un métier, avec icônes, et pour chacune qui la connaît ou non.
 - **Joueurs** : regroupement des personnages (suggestion par nom de famille, correction manuelle).
-- **Stats** de guilde et **recherche** par métier ou recette.
-- **Bot Discord** : `/metier`, `/recette`, `/membre`, `/stats`, `/scan`.
+- **Donjons** : progression par donjon et par boss (qui l'a vaincu, qui ne l'a jamais fait), entrées en donjon et raids.
+- **Réputations** : palier de chaque membre auprès de chaque faction.
+- **Classements** : morts, chutes, poissons pêchés, quêtes, succès… une vingtaine de tops.
+- **Activité** : fil d'évènements calculé en comparant chaque scan au précédent (niveaux, butin rare, boss, succès, réputations, arrivées/départs).
+- **Stats** de guilde : métiers, composition tank/soin/DPS (déduite de la spécialisation), qualité de l'équipement, membres inactifs. **Recherche** par métier ou recette.
+- **Bot Discord** : `/metier`, `/recette`, `/membre`, `/stats`, `/donjon`, `/classement`, `/compo`, `/activite`, `/inactifs`, `/scan`. Avec `DISCORD_CHANNEL_ID`, il annonce aussi les niveaux ronds, les objets épiques, les premiers boss et les arrivées/départs.
+
+Limites : l'API Forever ne fournit pas les verrouillages de raid ; les boss n'apparaissent qu'après avoir été vaincus au moins une fois par un membre ; le niveau d'objet moyen n'est pas fiable (données d'objets incomplètes).
 
 ## Configuration
 

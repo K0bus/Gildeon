@@ -22,6 +22,7 @@ services:
       - DISCORD_TOKEN=${DISCORD_TOKEN:-}
       - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
       - DISCORD_GUILD_ID=${DISCORD_GUILD_ID:-}
+      - DISCORD_CHANNEL_ID=${DISCORD_CHANNEL_ID:-}
     volumes:
       - gildeon-data:/app/data
     networks:

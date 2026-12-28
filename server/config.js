@@ -23,7 +23,7 @@ export const config = {
   scanIntervalMin: Number(e.SCAN_INTERVAL_MIN ?? 60),
   mock: e.MOCK === '1',
   scanKey: e.SCAN_KEY || '',
-  discord: { token: e.DISCORD_TOKEN, clientId: e.DISCORD_CLIENT_ID, guildId: e.DISCORD_GUILD_ID },
+  discord: { token: e.DISCORD_TOKEN, clientId: e.DISCORD_CLIENT_ID, guildId: e.DISCORD_GUILD_ID, channelId: e.DISCORD_CHANNEL_ID },
   dataDir: path.join(ROOT, 'data'),
   webDist: path.join(ROOT, 'web', 'dist'),
 }
