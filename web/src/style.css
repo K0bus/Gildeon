@@ -169,3 +169,7 @@ tbody tr{transition:background .2s}tbody tr:hover{background:var(--gold-soft)}
 .rolebars{display:grid;gap:6px}.rb{display:grid;grid-template-columns:130px 1fr 36px;gap:10px;align-items:center}
 .clk{cursor:pointer}td.no{color:#e8a595}
 @media(max-width:640px){.rep.wide{grid-template-columns:1fr auto}.rep.wide .bar{grid-column:1/-1}}
+
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}.sub{color:var(--gold);font-weight:600;margin-bottom:6px;font-size:13px}
+.bosses{display:grid;gap:5px}
+@media(max-width:760px){.pgrid{grid-template-columns:1fr}}

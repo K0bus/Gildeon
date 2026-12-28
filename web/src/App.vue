@@ -62,6 +62,11 @@ const TIER_COL = { 3: '#b8a77e', 4: '#7fd48a', 5: '#5ed0a0', 6: '#6fb2ff', 7: '#
 const SLOT_FR = { HEAD: 'tête', NECK: 'cou', SHOULDER: 'épaules', BACK: 'dos', CHEST: 'torse', WRIST: 'poignets', HANDS: 'mains', WAIST: 'taille', LEGS: 'jambes', FEET: 'pieds', FINGER_1: 'anneau', FINGER_2: 'anneau', TRINKET_1: 'bijou', TRINKET_2: 'bijou', MAIN_HAND: 'arme' }
 const slotsFr = (l) => l.map((x) => SLOT_FR[x] || x).join(', ')
 const KEYSTATS = [['nombre total de morts', '💀 Morts'], ['nombre total de victimes', '⚔️ Victimes'], ['quetes achevees', '📜 Quêtes'], ["nombre d'entrees dans des donjons a 5", '🚪 Donjons'], ['poissons peches', '🎣 Poissons']]
+const dungOf = (m) => {
+  const g = {}
+  for (const b of m.progress?.bosses || []) if (b.k > 0) (g[b.d] ||= { name: b.d, bosses: [] }).bosses.push(b)
+  return Object.values(g).sort((a, b) => b.bosses.length - a.bosses.length)
+}
 const dungDetail = computed(() => dung.value.dungeons.find((d) => d.name === dungSel.value) || null)
 const repDetail = computed(() => repsD.value.find((r) => r.name === repSel.value) || null)
 const events = computed(() => activity.value.filter((e) => !evType.value || e.type === evType.value))
@@ -311,23 +316,6 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
             </div>
             <div v-if="!sheet.professions.length" class="mut">Aucun métier.</div>
 
-            <template v-if="sheet.progress">
-              <div class="sec">Progression</div>
-              <div class="mut small" style="margin-bottom:6px">
-                <span v-if="sheet.progress.spec?.name">{{ ROLE[sheet.progress.spec.role][0] }} {{ sheet.progress.spec.name }} ({{ ROLE[sheet.progress.spec.role][1] }}) · </span>
-                <span v-if="sheet.progress.lastLogin">vu {{ ago(sheet.progress.lastLogin) }}</span>
-                <span v-if="sheet.progress.ach"> · 🏆 {{ sheet.progress.ach.n }} succès</span>
-              </div>
-              <div class="kv"><template v-for="[k, l] in KEYSTATS" :key="k"><span v-if="sheet.progress.stats[k] != null" class="tag">{{ l }} <b>{{ sheet.progress.stats[k] }}</b></span></template></div>
-              <div v-if="sheet.progress.bosses?.length" class="mut small" style="margin:6px 0"><a href="#" @click.prevent="sheetSlug = null; tab = 'dungeons'">{{ sheet.progress.bosses.filter((b) => b.k > 0).length }} boss de donjon vaincus</a></div>
-              <div v-if="sheet.progress.reps?.length" class="reps">
-                <div v-for="r in [...sheet.progress.reps].sort((a, b) => b.t - a.t || b.v - a.v).slice(0, 6)" :key="r.n" class="rep">
-                  <span class="small">{{ r.n }}</span><span class="small" :style="{ color: TIER_COL[r.t] || '#d8c9a8' }">{{ r.tn }}</span>
-                  <div class="bar"><i :style="{ width: repPct({ tier: r.t, value: r.v, max: r.m }) + '%', background: TIER_COL[r.t] }"></i></div>
-                </div>
-              </div>
-              <div v-if="sheet.progress.ach?.recent?.length" class="mut small" style="margin-top:6px">Derniers succès : {{ sheet.progress.ach.recent.slice(0, 3).map((a) => a.n).join(', ') }}</div>
-            </template>
           </div>
 
           <div class="sr">
@@ -353,6 +341,35 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
                 <template v-else><span class="ico empty"></span><div class="mut small">{{ label }}</div></template>
               </div>
             </div>
+
+            <template v-if="sheet.progress">
+              <div class="sec">Progression</div>
+              <div class="mut small" style="margin-bottom:8px">
+                <span v-if="sheet.progress.spec?.name">{{ ROLE[sheet.progress.spec.role][0] }} {{ sheet.progress.spec.name }} ({{ ROLE[sheet.progress.spec.role][1] }}) · </span>
+                <span v-if="sheet.progress.spec?.points?.length">talents {{ sheet.progress.spec.points.map((p) => p.pts).join(' / ') }} · </span>
+                <span v-if="sheet.progress.lastLogin">vu {{ ago(sheet.progress.lastLogin) }}</span>
+                <span v-if="sheet.progress.ach"> · 🏆 {{ sheet.progress.ach.n }} succès</span>
+              </div>
+              <div class="kv"><template v-for="[k, l] in KEYSTATS" :key="k"><span v-if="sheet.progress.stats[k] != null" class="tag">{{ l }} <b>{{ sheet.progress.stats[k] }}</b></span></template></div>
+              <div class="pgrid">
+                <div v-if="sheet.progress.reps?.length">
+                  <div class="sub">Réputations</div>
+                  <div class="reps">
+                    <div v-for="r in [...sheet.progress.reps].sort((a, b) => b.t - a.t || b.v - a.v).slice(0, 10)" :key="r.n" class="rep">
+                      <span class="small">{{ r.n }}</span><span class="small" :style="{ color: TIER_COL[r.t] || '#d8c9a8' }">{{ r.tn }}</span>
+                      <div class="bar"><i :style="{ width: repPct({ tier: r.t, value: r.v, max: r.m }) + '%', background: TIER_COL[r.t] }"></i></div>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="sheet.progress.bosses?.some((b) => b.k > 0)">
+                  <div class="sub"><a href="#" @click.prevent="sheetSlug = null; tab = 'dungeons'">Donjons : {{ sheet.progress.bosses.filter((b) => b.k > 0).length }} boss vaincus</a></div>
+                  <div class="bosses">
+                    <div v-for="d in dungOf(sheet)" :key="d.name" class="small"><b>{{ d.name }}</b> <span class="mut">{{ d.bosses.map((b) => b.b + (b.k > 1 ? ' ×' + b.k : '')).join(', ') }}</span></div>
+                  </div>
+                </div>
+              </div>
+              <div v-if="sheet.progress.ach?.recent?.length" class="mut small" style="margin-top:10px">🏆 Derniers succès : {{ sheet.progress.ach.recent.slice(0, 5).map((a) => a.n).join(', ') }}</div>
+            </template>
           </div>
         </div>
       </div>
