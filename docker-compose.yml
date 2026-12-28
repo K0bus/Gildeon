@@ -4,7 +4,7 @@
 #
 # Pas d'authentik devant : l'app est joignable publiquement. Lecture seule pour tout le monde ;
 # lancer un scan ou assigner un joueur exige la clé SCAN_KEY (saisie une fois dans l'interface).
-# Les secrets viennent du .env du projet sur le NAS (modèle : deploy/.env.example), jamais de Git.
+# Les secrets viennent du .env du projet sur le NAS (modèle : .env.example), jamais de Git.
 services:
   gildeon:
     image: ghcr.io/k0bus/gildeon:${GILDEON_TAG:-main}
@@ -12,12 +12,16 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ:-Europe/Paris}
-      - BLIZZARD_CLIENT_ID=${BLIZZARD_CLIENT_ID}
-      - BLIZZARD_CLIENT_SECRET=${BLIZZARD_CLIENT_SECRET}
-      - REGION=${GILDEON_REGION:-eu}
-      - GUILD_SLUG=${GILDEON_GUILD_SLUG}
-      - SCAN_INTERVAL_MIN=${GILDEON_SCAN_INTERVAL_MIN:-60}
-      - SCAN_KEY=${SCAN_KEY}
+      - BLIZZARD_CLIENT_ID=${BLIZZARD_CLIENT_ID:?BLIZZARD_CLIENT_ID manquant dans le .env}
+      - BLIZZARD_CLIENT_SECRET=${BLIZZARD_CLIENT_SECRET:?BLIZZARD_CLIENT_SECRET manquant dans le .env}
+      - REGION=${REGION:-eu}
+      - GUILD_SLUG=${GUILD_SLUG:?GUILD_SLUG manquant dans le .env}
+      # Obligatoire : sans authentik devant, c'est la seule protection du scan et de l'assignation.
+      - SCAN_KEY=${SCAN_KEY:?SCAN_KEY manquant dans le .env (mettre une longue valeur aléatoire)}
+      - SCAN_INTERVAL_MIN=${SCAN_INTERVAL_MIN:-60}
+      - DISCORD_TOKEN=${DISCORD_TOKEN:-}
+      - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
+      - DISCORD_GUILD_ID=${DISCORD_GUILD_ID:-}
     volumes:
       - gildeon-data:/app/data
     networks:
