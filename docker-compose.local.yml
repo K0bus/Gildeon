@@ -1,0 +1,17 @@
+# Lancement local uniquement (build depuis les sources). Sur un NAS, voir docker-compose.yml.
+# Lancement : `docker compose -f docker-compose.local.yml up -d --build` puis http://localhost:3000
+services:
+  gildeon:
+    build: .
+    container_name: gildeon
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false   # sans .env, l'app démarre mais ne peut pas scanner
+    ports:
+      - "3000:3000"
+    volumes:
+      - gildeon-data:/app/data
+
+volumes:
+  gildeon-data:

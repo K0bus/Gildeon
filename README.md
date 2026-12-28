@@ -41,16 +41,16 @@ Sans clés Blizzard : `npm run mock` (données de démonstration).
 ### Docker
 
 ```bash
-docker compose up -d --build
+docker compose -f docker-compose.local.yml up -d --build
 ```
 
 L'image est aussi publiée sur `ghcr.io/k0bus/gildeon` (voir `.github/workflows/docker.yml`). Les données (scan, caches d'icônes, joueurs) vivent dans `/app/data`.
 
 ### Déploiement sur un NAS (Arcane + Traefik)
 
-`deploy/docker-compose.nas.yml` est prêt pour une synchronisation Arcane (GitOps) directement sur ce dépôt :
+`docker-compose.yml` (à la racine) est prêt pour une synchronisation Arcane (GitOps) directement sur ce dépôt : image `ghcr.io/k0bus/gildeon`, réseau `proxy`, labels Traefik. `docker-compose.local.yml` sert à construire l'image en local.
 
-1. Dans Arcane, créer le projet en pointant sur ce dépôt, branche `main`, fichier `deploy/docker-compose.nas.yml`.
+1. Dans Arcane, créer le projet en pointant sur ce dépôt, branche `main`, fichier `docker-compose.yml`.
 2. Créer le `.env` du projet à partir de `deploy/.env.example` (identifiants Blizzard, slug de la guilde, `SCAN_KEY`).
 3. Créer l'entrée DNS `gildeon.<domaine>`.
 

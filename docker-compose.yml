@@ -1,17 +1,45 @@
-# Pour un lancement local uniquement. Sur un NAS (Arcane), utiliser deploy/docker-compose.nas.yml.
-# Lancement simple : `docker compose up -d --build` puis http://localhost:3000
+---
+# Gildéon sur le NAS (Arcane en GitOps direct sur ce dépôt, Traefik devant).
+# Chemin de sync Arcane : docker-compose.yml (branche main). Pour un essai local avec build : docker-compose.local.yml.
+#
+# Pas d'authentik devant : l'app est joignable publiquement. Lecture seule pour tout le monde ;
+# lancer un scan ou assigner un joueur exige la clé SCAN_KEY (saisie une fois dans l'interface).
+# Les secrets viennent du .env du projet sur le NAS (modèle : deploy/.env.example), jamais de Git.
 services:
   gildeon:
-    build: .
+    image: ghcr.io/k0bus/gildeon:${GILDEON_TAG:-main}
     container_name: gildeon
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false   # sans .env, l'app démarre mais ne peut pas scanner
-    ports:
-      - "3000:3000"
+    environment:
+      - TZ=${TZ:-Europe/Paris}
+      - BLIZZARD_CLIENT_ID=${BLIZZARD_CLIENT_ID}
+      - BLIZZARD_CLIENT_SECRET=${BLIZZARD_CLIENT_SECRET}
+      - REGION=${GILDEON_REGION:-eu}
+      - GUILD_SLUG=${GILDEON_GUILD_SLUG}
+      - SCAN_INTERVAL_MIN=${GILDEON_SCAN_INTERVAL_MIN:-60}
+      - SCAN_KEY=${SCAN_KEY}
     volumes:
       - gildeon-data:/app/data
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.gildeon.rule=Host(`gildeon.${DOMAIN}`)"
+      - "traefik.http.routers.gildeon.entrypoints=https"
+      - "traefik.http.routers.gildeon.tls.certresolver=letsencrypt"
+      - "traefik.http.services.gildeon.loadbalancer.server.port=3000"
+      - "folder.view3=03-Applications"
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/walkxcode/dashboard-icons/main/png/dashboard-icons.png"
+      - "net.unraid.docker.webui=https://gildeon.${DOMAIN}"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+networks:
+  proxy:
+    external: true
 
 volumes:
   gildeon-data:
