@@ -1,10 +1,13 @@
+# Pour un lancement local uniquement. Sur un NAS (Arcane), utiliser deploy/docker-compose.nas.yml.
 # Lancement simple : `docker compose up -d --build` puis http://localhost:3000
 services:
   gildeon:
     build: .
     container_name: gildeon
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false   # sans .env, l'app démarre mais ne peut pas scanner
     ports:
       - "3000:3000"
     volumes:
