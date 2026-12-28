@@ -141,7 +141,7 @@ export async function scan() {
           const id = it.item?.id
           const [icon, level] = id ? await Promise.all([itemIcon(id).catch(() => null), itemLevel(id)]) : [null, null]
           return {
-            slot: it.slot?.type, slotName: it.slot?.name, id, name: it.name,
+            slot: it.slot?.type, slotName: it.slot?.name, invType: it.inventory_type?.type, id, name: it.name,
             quality: it.quality?.type, color: QUALITY[it.quality?.type] || '#fff',
             level, icon, lines: itemLines(it, level),
           }

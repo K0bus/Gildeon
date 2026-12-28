@@ -151,3 +151,7 @@ tbody tr{transition:background .2s}tbody tr:hover{background:var(--gold-soft)}
 .slot.empty{opacity:.45}.gn{font-weight:600;line-height:1.2;word-break:break-word}
 
 .brand{font-size:11px;letter-spacing:.35em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}
+
+.slot.wide{grid-column:span 2;min-height:64px;background:linear-gradient(120deg,var(--gold-soft),rgba(255,226,166,.05))}
+.slot.wide .ico{width:44px;height:44px;border-radius:10px}
+.slot.wide .gn{font-size:15px}

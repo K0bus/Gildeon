@@ -25,9 +25,17 @@ const showRecipes = ref({})
 const CLASS_COLORS = [[/guerri/i, '#C79C6E'], [/paladin/i, '#F58CBA'], [/chasse/i, '#ABD473'], [/voleu/i, '#FFF569'], [/pr[êe]tre/i, '#FFFFFF'], [/cham/i, '#2f8cff'], [/mage/i, '#69CCF0'], [/d[ée]moniste/i, '#9482C9'], [/druide/i, '#FF7D0A']]
 const classColor = (c) => CLASS_COLORS.find(([re]) => re.test(c || ''))?.[1] || '#d8c9a8'
 const rankName = (r) => (r === 0 ? 'Maître de guilde' : `Rang ${r}`)
-const SLOTS_L = [['HEAD', 'Tête'], ['NECK', 'Cou'], ['SHOULDER', 'Épaules'], ['CLOAK', 'Dos'], ['CHEST', 'Torse'], ['SHIRT', 'Chemise'], ['TABARD', 'Tabard'], ['WRIST', 'Poignets']]
+const SLOTS_L = [['HEAD', 'Tête'], ['NECK', 'Cou'], ['SHOULDER', 'Épaules'], ['BACK', 'Dos'], ['CHEST', 'Torse'], ['SHIRT', 'Chemise'], ['TABARD', 'Tabard'], ['WRIST', 'Poignets']]
 const SLOTS_R = [['HANDS', 'Mains'], ['WAIST', 'Taille'], ['LEGS', 'Jambes'], ['FEET', 'Pieds'], ['FINGER_1', 'Anneau'], ['FINGER_2', 'Anneau'], ['TRINKET_1', 'Bijou'], ['TRINKET_2', 'Bijou']]
-const SLOTS_B = [['MAIN_HAND', 'Main droite'], ['OFF_HAND', 'Main gauche'], ['RANGED', 'À distance']]
+const isTwoHanded = (it) => !!it && (it.invType === 'TWOHWEAPON' || (it.lines || []).some((l) => /^(deux mains|two-hand)/i.test(l.text || '')))
+// Rangée du bas : une arme à deux mains occupe une grande case à la place de la main gauche
+function bottomSlots(m) {
+  const main = gear(m, 'MAIN_HAND')
+  const row = isTwoHanded(main) ? [['MAIN_HAND', 'Deux mains']] : [['MAIN_HAND', 'Main droite'], ['OFF_HAND', 'Main gauche']]
+  row.push(['RANGED', 'À distance'])
+  if (gear(m, 'AMMO')) row.push(['AMMO', 'Munitions'])
+  return row
+}
 
 const get = (u) => fetch(u).then((r) => r.json())
 async function load() {
@@ -285,7 +293,7 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
               </div>
             </div>
             <div class="paper b3" v-if="sheet.equipment?.length">
-              <div v-for="[slot, label] in SLOTS_B" :key="slot" class="slot" :class="{ empty: !gear(sheet, slot) }" @mouseenter="gear(sheet, slot) && showGear(gear(sheet, slot), $event)" @mousemove="place" @mouseleave="leave">
+              <div v-for="[slot, label] in bottomSlots(sheet)" :key="slot" class="slot" :class="{ empty: !gear(sheet, slot), wide: slot === 'MAIN_HAND' && isTwoHanded(gear(sheet, slot)) }" @mouseenter="gear(sheet, slot) && showGear(gear(sheet, slot), $event)" @mousemove="place" @mouseleave="leave">
                 <template v-if="gear(sheet, slot)">
                   <img :src="gear(sheet, slot).icon" class="ico" :style="{ boxShadow: '0 0 0 2px ' + gear(sheet, slot).color + '99' }" />
                   <div><div class="gn" :style="{ color: gear(sheet, slot).color }">{{ gear(sheet, slot).name }}</div><div class="mut small">{{ label }}<span v-if="gear(sheet, slot).level"> · {{ gear(sheet, slot).level }}</span></div></div>
